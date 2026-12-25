@@ -55,6 +55,10 @@ def workflow(file, title, nodes):
 
 has_alert = node("Có cảnh báo?", "if", 1, 500, {"conditions": {"number": [{"value1": "={{ $json.count }}", "operation": "larger", "value2": 0}]}})
 
+sync = http("Đồng bộ quảng cáo", "/api/sync/ads?days=7", 250)
+sync["parameters"]["method"] = "POST"
+sync_failed = node("Có lỗi?", "if", 1, 500, {"conditions": {"string": [{"value1": "={{ $json.text }}", "operation": "isNotEmpty"}]}})
+workflow("ads-sync", "Đồng bộ số liệu quảng cáo", [schedule("0 7 * * *"), sync, sync_failed, telegram(750)])
 workflow("daily-report", "Báo cáo marketing mỗi sáng", [schedule("0 8 * * *"), http("Lấy báo cáo", "/api/report?days=1", 250), telegram(500)])
 workflow("ads-alert", "Cảnh báo quảng cáo bất thường", [schedule("0 9,14 * * *"), http("Kiểm tra ROAS", "/api/alerts", 250), has_alert, telegram(750)])
 workflow("koc-weekly", "Gợi ý KOC hằng tuần", [schedule("0 9 * * 1"), http("Chọn KOC", "/api/kocs?budget=20000000", 250), telegram(500)])

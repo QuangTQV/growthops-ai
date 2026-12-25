@@ -6,6 +6,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
+from .connectors import drop_demo_ads
 from .db import connect
 
 TEXT = ("day", "channel", "campaign")
@@ -32,6 +33,7 @@ def import_ads(text: str) -> int:
     if not records:
         raise ValueError("File không có dữ liệu")
     with connect() as con:
+        drop_demo_ads(con)
         con.executemany("INSERT OR REPLACE INTO ad_daily VALUES(?,?,?,?,?,?,?,?)", records)
     return len(records)
 

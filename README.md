@@ -10,6 +10,7 @@ Dự án portfolio: n8n + FastAPI + LLM, giải quyết các việc lặp lại 
 
 | Quy trình | Workflow n8n | Kết quả |
 | --- | --- | --- |
+| Đồng bộ quảng cáo 7h sáng | `ads-sync` | Kéo số liệu Facebook, TikTok; lỗi (ví dụ token hết hạn) thì báo Telegram |
 | Báo cáo marketing 8h sáng | `daily-report` | Doanh thu, chi phí, ROAS, CPA, so với kỳ trước, gửi Telegram |
 | Cảnh báo quảng cáo (9h, 14h) | `ads-alert` | Chỉ báo khi ROAS một chiến dịch giảm hơn 35% so với 7 ngày trước |
 | Gợi ý KOC thứ Hai hằng tuần | `koc-weekly` | Danh sách KOC trong ngân sách, chấm theo ROI và tương tác |
@@ -60,6 +61,21 @@ curl -X POST http://127.0.0.1:5678/webhook/chat -H "Content-Type: application/js
 
 ## Dùng số liệu thật
 
+### Đồng bộ trực tiếp Facebook và TikTok
+
+Điền các biến `FB_*` và `TIKTOK_*` trong `.env`, chạy `docker compose up -d`, rồi bật workflow `ads-sync` (7h sáng) hoặc gọi tay:
+
+```bash
+curl -X POST "http://127.0.0.1:8010/api/sync/ads?days=30" -H "X-API-Key: $API_KEY"
+```
+
+- **Facebook:** tạo app tại developers.facebook.com, thêm Marketing API, cấp token có quyền `ads_read` (nên dùng system user token trong Business Manager). `FB_AD_ACCOUNT_ID` là số tài khoản quảng cáo.
+- **TikTok:** đăng ký app tại business-api.tiktok.com (cần TikTok duyệt), lấy access token và advertiser ID. Chuyển đổi đọc theo pixel website, chưa gồm TikTok Shop.
+- Khi có số thật, số quảng cáo mô phỏng tự bị xóa. Doanh thu tính theo đơn vị tiền của tài khoản quảng cáo; dashboard giả định là VND.
+- Connector mới kiểm thử bằng phản hồi giả lập, **chưa chạy với tài khoản thật**. Lần đầu hãy đối chiếu với trình quản lý quảng cáo.
+
+### Nhập bằng CSV
+
 Đổi tên cột của file xuất từ nền tảng quảng cáo thành `day,channel,campaign,spend,impressions,clicks,orders,revenue` (ngày dạng `2026-12-24`, số nguyên không dấu phân cách), rồi:
 
 ```bash
@@ -77,7 +93,7 @@ python -m venv .venv && .venv/Scripts/pip install -r requirements.txt   # Linux/
 
 ## Giới hạn hiện tại
 
-- Chưa nối trực tiếp API Facebook, TikTok, Shopee; số liệu quảng cáo nhập bằng CSV.
+- Chưa nối Shopee (Open Platform yêu cầu đăng ký đối tác). Connector Facebook và TikTok chưa chạy với tài khoản thật.
 - Đăng nhập dùng một mật khẩu chung và HTTP Basic; cần HTTPS và tài khoản riêng từng người trước khi mở ra Internet.
 - Chưa đo chất lượng câu trả lời AI trên dữ liệu thật.
 

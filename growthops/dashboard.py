@@ -5,6 +5,7 @@ from html import escape
 from . import metrics
 from .ai import change, money
 from .db import rows
+from .seed import CAMPAIGNS
 
 CSS = """
 :root{--page:#f9f9f7;--card:#fcfcfb;--ink:#0b0b0b;--ink2:#52514e;--muted:#898781;--grid:#e1e0d9;--series:#2a78d6;--border:rgba(11,11,11,.1)}
@@ -67,6 +68,12 @@ def review_queue() -> str:
     return f"<section><h2>Content chờ duyệt ({len(drafts)})</h2>{items}</section>"
 
 
+def data_label() -> str:
+    names = [name for _, name, _, _ in CAMPAIGNS]
+    demo = rows(f"SELECT 1 FROM ad_daily WHERE campaign IN ({','.join('?' * len(names))}) LIMIT 1", *names)
+    return "Dữ liệu mô phỏng cho mục đích demo" if demo else "Quảng cáo: số liệu đã nạp · Đơn hàng, khách, KOC: mô phỏng"
+
+
 def render() -> str:
     o = metrics.overview(7)
     cur, prev = o["current"], o["previous"]
@@ -96,6 +103,6 @@ def render() -> str:
                  for k in metrics.koc_ranking()[:10]]))
     return f"""<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>GrowthOps AI</title><style>{CSS}</style><main><h1>GrowthOps AI</h1>
-<p class="sub">Dữ liệu mô phỏng cho mục đích demo · {o['from']} → {o['to']}</p>
+<p class="sub">{data_label()} · {o['from']} → {o['to']}</p>
 <div class="grid">{tiles}</div><div class="grid"><section>{alerts}</section></div>
 <div class="grid">{review_queue()}</div><div class="grid two">{charts}</div><div class="grid two">{tables}</div></main></html>"""

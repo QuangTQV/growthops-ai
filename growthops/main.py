@@ -6,7 +6,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from pydantic import BaseModel, Field
 
-from . import ai, config, dashboard, importer, metrics, seed
+from . import ai, config, connectors, dashboard, importer, metrics, seed
 from .db import rows
 
 config.load_env()
@@ -73,6 +73,11 @@ def review_form(content_id: int, decision: str, request: Request, user: str = De
         raise HTTPException(404)
     ai.review_content(content_id, decision == "approve", user)
     return RedirectResponse("/", status_code=303)
+
+
+@app.post("/api/sync/ads", dependencies=auth)
+def sync_ads(days: int = 7) -> dict:
+    return connectors.sync(max(1, min(days, 30)))
 
 
 @app.post("/api/import/ads", dependencies=auth)
