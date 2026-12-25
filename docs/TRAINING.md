@@ -12,6 +12,7 @@
 
 ## Chatbot
 - Trả lời được: tra đơn (mã đơn và 4 số cuối điện thoại), giao hàng, đổi trả, thanh toán.
+- Có cấu hình AI thì chatbot hiểu cả câu không dấu, viết tắt, hỏi vòng. Không có AI thì chỉ khớp từ khóa.
 - `handoff: true`: nhân viên trả lời trực tiếp.
 
 ## Dùng AI an toàn

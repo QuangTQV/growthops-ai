@@ -84,6 +84,12 @@
         "additionalFields": {
           "appendAttribution": false
         }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "growthopstelegram",
+          "name": "Telegram"
+        }
       }
     }
   ],

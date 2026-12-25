@@ -35,21 +35,32 @@ flowchart LR
 **Quyết định thiết kế**
 - Mọi con số do code tính. AI chỉ diễn giải và viết, không tự tính.
 - Không có model nào thì quy trình vẫn chạy bằng mẫu có sẵn, kết quả ghi `source: template`.
-- Chatbot tra đơn bằng luật và yêu cầu 4 số cuối điện thoại. Không chắc thì chuyển cho người.
+- Chatbot tra đơn bằng luật và yêu cầu 4 số cuối điện thoại. Câu hỏi chính sách do AI trả lời từ `config/faq.json`; không chắc thì chuyển cho người.
 - Content luôn ở trạng thái nháp cho đến khi có người duyệt.
 - Cổng chỉ mở trên `127.0.0.1`.
 
 ## Chạy
 
 ```bash
-cp .env.example .env        # đặt API_KEY ngẫu nhiên và DASHBOARD_PASSWORD
-docker compose up -d --build
-docker compose exec n8n n8n import:workflow --separate --input=/workflows
+./setup.ps1     # Windows PowerShell
+sh setup.sh     # Linux/macOS
 ```
 
-- Dashboard: http://127.0.0.1:8010 (tên đăng nhập là tên của bạn, mật khẩu là `DASHBOARD_PASSWORD`). Duyệt content ngay tại đây.
-- n8n: http://127.0.0.1:5678 (tạo tài khoản lần đầu, bật workflow cần dùng)
-- Telegram: tạo bot qua @BotFather, thêm credential Telegram trong n8n, chọn nó ở các node "Gửi Telegram", đặt `TELEGRAM_CHAT_ID` trong `.env`.
+Script tạo `.env` với khóa ngẫu nhiên, in mật khẩu dashboard và khởi động. Sau đó điền những gì bạn có vào `.env` rồi chạy `docker compose up -d`:
+
+| Muốn có | Cần làm |
+| --- | --- |
+| Báo cáo và cảnh báo qua Telegram | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` |
+| Số quảng cáo tự đồng bộ | `FB_*`, `TIKTOK_*` |
+| Đơn hàng cho tra đơn và phân nhóm khách | Nạp CSV ngay trên dashboard |
+| Nạp thẳng file xuất, không đổi tên cột | Sao chép `config/columns.example.json` thành `config/columns.json`, sửa theo tên cột trong file của bạn |
+| Chatbot hiểu câu hỏi tự nhiên | `ANTHROPIC_API_KEY`, hoặc `LOCAL_BASE_URL` và `LOCAL_MODEL` |
+| Chatbot trả lời chính sách | Sao chép `config/faq.example.json` thành `config/faq.json`, thay bằng chính sách thật |
+
+Dashboard liệt kê những phần còn thiếu. Workflow n8n được nạp và bật tự động.
+
+- Dashboard: http://127.0.0.1:8010
+- n8n (chỉ cần khi muốn sửa workflow): http://127.0.0.1:5678
 
 AI (tùy chọn): `ant auth login` hoặc đặt `ANTHROPIC_API_KEY` (ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart), hoặc đặt `LOCAL_BASE_URL` và `LOCAL_MODEL`. Trong Docker, dùng `ANTHROPIC_API_KEY`.
 
@@ -82,7 +93,15 @@ curl -X POST "http://127.0.0.1:8010/api/sync/ads?days=30" -H "X-API-Key: $API_KE
 curl -X POST http://127.0.0.1:8010/api/import/ads -H "X-API-Key: $API_KEY" --data-binary @ads.csv
 ```
 
-File được kiểm tra toàn bộ trước khi ghi. Dòng trùng ngày và chiến dịch được cập nhật. Để xóa số mô phỏng trước: `docker compose exec app python -m growthops.importer --clear`. Đơn hàng, khách và KOC vẫn là dữ liệu mô phỏng.
+File được kiểm tra toàn bộ trước khi ghi. Dòng trùng ngày và chiến dịch được cập nhật. Để xóa số mô phỏng trước: `docker compose exec app python -m growthops.importer --clear`.
+
+Đơn hàng, KOC và lịch sử booking nhập tương tự qua `/api/import/orders`, `/api/import/kocs`, `/api/import/bookings`:
+
+| Loại | Cột |
+| --- | --- |
+| `orders` | `code,name,phone,day,amount,channel,status` |
+| `kocs` | `handle,platform,niche,followers,engagement,fee` (`engagement` từ 0 đến 1) |
+| `bookings` | `handle,day,fee,views,orders,revenue` |
 
 ## Kiểm thử
 
@@ -93,8 +112,9 @@ python -m venv .venv && .venv/Scripts/pip install -r requirements.txt   # Linux/
 
 ## Giới hạn hiện tại
 
+- Đơn hàng, khách, KOC chỉ nạp được bằng CSV.
 - Chưa nối Shopee (Open Platform yêu cầu đăng ký đối tác). Connector Facebook và TikTok chưa chạy với tài khoản thật.
-- Đăng nhập dùng một mật khẩu chung và HTTP Basic; cần HTTPS và tài khoản riêng từng người trước khi mở ra Internet.
+- Đăng nhập dùng HTTP Basic; chỉ mở ra ngoài qua HTTPS và với tài khoản riêng từng người.
 - Chưa đo chất lượng câu trả lời AI trên dữ liệu thật.
 
 Tài liệu: [Hướng dẫn nhân sự](docs/TRAINING.md) · [Bàn giao và bảo trì](docs/HANDOVER.md)

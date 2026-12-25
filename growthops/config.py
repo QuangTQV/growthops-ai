@@ -17,5 +17,10 @@ def get(name: str, default: str = "") -> str:
     return os.environ.get(name) or default
 
 
+def demo_mode() -> bool:
+    """Chỉ khi DEMO_MODE=1 mới tự sinh dữ liệu giả và dùng câu trả lời mẫu."""
+    return get("DEMO_MODE") == "1"
+
+
 def db_path() -> Path:
     return Path(get("DB_PATH", str(ROOT / "data" / "growthops.db")))

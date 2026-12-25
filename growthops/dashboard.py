@@ -1,8 +1,9 @@
 """Dashboard render phía server: stat tile, biểu đồ SVG một chuỗi (một màu, không trục kép) và bảng."""
 
 from html import escape
+from pathlib import Path
 
-from . import metrics
+from . import config, metrics, security
 from .ai import change, money
 from .db import rows
 from .seed import CAMPAIGNS
@@ -70,8 +71,34 @@ def review_queue() -> str:
 
 def data_label() -> str:
     names = [name for _, name, _, _ in CAMPAIGNS]
-    demo = rows(f"SELECT 1 FROM ad_daily WHERE campaign IN ({','.join('?' * len(names))}) LIMIT 1", *names)
-    return "Dữ liệu mô phỏng cho mục đích demo" if demo else "Quảng cáo: số liệu đã nạp · Đơn hàng, khách, KOC: mô phỏng"
+    demo = [label for label, found in (
+        ("quảng cáo", rows(f"SELECT 1 FROM ad_daily WHERE campaign IN ({','.join('?' * len(names))}) LIMIT 1", *names)),
+        ("đơn hàng và khách", rows("SELECT 1 FROM meta WHERE key = 'demo:orders'")),
+        ("KOC", rows("SELECT 1 FROM meta WHERE key = 'demo:kocs'"))) if found]
+    return f"Dữ liệu mô phỏng: {', '.join(demo)}" if demo else "Số liệu đã nạp"
+
+
+def upload_form() -> str:
+    options = "".join(f'<option value="{k}">{v}</option>' for k, v in
+                      (("orders", "Đơn hàng"), ("ads", "Quảng cáo"), ("kocs", "KOC"), ("bookings", "Booking KOC")))
+    return ('<section><h2>Nạp file CSV</h2><form method="post" action="/upload" enctype="multipart/form-data">'
+            f'<select name="kind">{options}</select> <input type="file" name="file" accept=".csv" required> <button>Nạp</button></form></section>')
+
+
+def setup_status() -> str:
+    """Những việc còn thiếu để dùng thật; đủ cả thì không hiện."""
+    faq = Path(config.get("FAQ_PATH", str(config.ROOT / "config" / "faq.json")))
+    missing = [text for text, ok in (
+        ("Tắt chế độ demo (DEMO_MODE=0)", not config.demo_mode()),
+        ("Chính sách thật trong config/faq.json", faq.exists()),
+        ("Số liệu quảng cáo (token trong .env hoặc nạp CSV)",
+         config.get("FB_ACCESS_TOKEN") or config.get("TIKTOK_ACCESS_TOKEN") or rows("SELECT 1 FROM ad_daily LIMIT 1")),
+        ("Đơn hàng (nạp CSV)", rows("SELECT 1 FROM orders LIMIT 1")),
+        ("Tài khoản riêng từng người", security.has_users())) if not ok]
+    if not missing:
+        return ""
+    items = "".join(f"<li>{escape(m)}</li>" for m in missing)
+    return f'<div class="grid"><section><h2>Còn thiếu để dùng thật</h2><ul>{items}</ul></section></div>'
 
 
 def render() -> str:
@@ -105,4 +132,4 @@ def render() -> str:
 <title>GrowthOps AI</title><style>{CSS}</style><main><h1>GrowthOps AI</h1>
 <p class="sub">{data_label()} · {o['from']} → {o['to']}</p>
 <div class="grid">{tiles}</div><div class="grid"><section>{alerts}</section></div>
-<div class="grid">{review_queue()}</div><div class="grid two">{charts}</div><div class="grid two">{tables}</div></main></html>"""
+{setup_status()}<div class="grid">{upload_form()}</div><div class="grid">{review_queue()}</div><div class="grid two">{charts}</div><div class="grid two">{tables}</div></main></html>"""

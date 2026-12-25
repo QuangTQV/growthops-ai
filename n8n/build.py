@@ -32,7 +32,8 @@ def schedule(cron):
 
 def telegram(x):
     return node("Gửi Telegram", "telegram", 1.1, x, {"chatId": "={{ $env.TELEGRAM_CHAT_ID }}", "text": "={{ $json.text }}",
-                                                    "additionalFields": {"appendAttribution": False}})
+                                                    "additionalFields": {"appendAttribution": False}},
+                credentials={"telegramApi": {"id": "growthopstelegram", "name": "Telegram"}})
 
 
 def webhook(path):

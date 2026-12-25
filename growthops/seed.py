@@ -1,6 +1,7 @@
 """Sinh dữ liệu MÔ PHỎNG cho một shop FMCG giả định (không phải dữ liệu thật)."""
 
 import random
+import sys
 from datetime import date, timedelta
 
 from .db import connect
@@ -20,6 +21,7 @@ def seed(today: date | None = None, days: int = 60) -> None:
     with connect() as con:
         for table in ("ad_daily", "customers", "orders", "kocs", "bookings", "content"):
             con.execute(f"DELETE FROM {table}")
+        con.executemany("INSERT OR IGNORE INTO meta VALUES(?)", [("demo:orders",), ("demo:kocs",)])
         for offset in range(days, 0, -1):
             day = today - timedelta(days=offset)
             for channel, name, budget, roas in CAMPAIGNS:
@@ -59,6 +61,17 @@ def seed(today: date | None = None, days: int = 60) -> None:
                              orders * rnd.randint(150_000, 280_000)))
 
 
+def clear_all() -> None:
+    """Xóa toàn bộ dữ liệu nghiệp vụ (dùng khi chuyển từ demo sang thật). Giữ tài khoản đăng nhập."""
+    with connect() as con:
+        for table in ("ad_daily", "customers", "orders", "kocs", "bookings", "content", "meta", "failures"):
+            con.execute(f"DELETE FROM {table}")
+
+
 if __name__ == "__main__":
-    seed()
-    print("Đã sinh dữ liệu mô phỏng.")
+    if "--clear" in sys.argv:
+        clear_all()
+        print("Đã xóa dữ liệu.")
+    else:
+        seed()
+        print("Đã sinh dữ liệu mô phỏng.")

@@ -4,7 +4,8 @@ import tempfile
 import pytest
 
 os.environ.update(DB_PATH=os.path.join(tempfile.mkdtemp(), "t.db"), API_KEY="test-key", LLM_CHAIN="",
-                  DASHBOARD_PASSWORD="test-password")
+                  DASHBOARD_PASSWORD="test-password",
+                  DEMO_MODE="1")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
@@ -101,3 +102,11 @@ def test_csv_import_is_all_or_nothing(client):
     assert post("day,spend\n").status_code == 400
     assert post(head + good).json() == {"imported": 1} and post(head + good).status_code == 200 and count() == 1
     assert client.post("/api/import/ads", content=b"x").status_code == 401
+
+
+def test_upload_from_dashboard(client):
+    csv = b"day,channel,campaign,spend,impressions,clicks,orders,revenue\n2020-02-01,Web,Tai len,1,1,1,1,1\n"
+    send = lambda **kw: client.post("/upload", data={"kind": "ads"}, files={"file": ("a.csv", csv)}, **kw)
+    assert send().status_code == 401
+    assert send(auth=LOGIN, headers={"sec-fetch-site": "cross-site"}).status_code == 403
+    assert "1 dòng" in send(auth=LOGIN).text

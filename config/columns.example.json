@@ -1,0 +1,21 @@
+{
+  "orders": {
+    "code": "Mã đơn hàng",
+    "name": "Tên người mua",
+    "phone": "Số điện thoại",
+    "day": "Ngày đặt hàng",
+    "amount": "Tổng giá trị đơn hàng",
+    "channel": "Kênh",
+    "status": "Trạng thái đơn hàng"
+  },
+  "ads": {
+    "day": "Ngày",
+    "channel": "Kênh",
+    "campaign": "Tên chiến dịch",
+    "spend": "Chi phí",
+    "impressions": "Lượt hiển thị",
+    "clicks": "Lượt nhấp",
+    "orders": "Đơn hàng",
+    "revenue": "Doanh thu"
+  }
+}
