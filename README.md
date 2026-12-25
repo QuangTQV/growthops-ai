@@ -1,0 +1,74 @@
+# GrowthOps AI — tự động hóa vận hành marketing cho shop FMCG
+
+Dự án portfolio: n8n + FastAPI + LLM, giải quyết các việc lặp lại của đội marketing và thương mại điện tử.
+
+> **Dự án demo.** Toàn bộ số liệu, khách hàng và KOC là dữ liệu mô phỏng. Đây không phải hệ thống đã chạy cho doanh nghiệp nào.
+
+![Dashboard](docs/dashboard.png)
+
+## Làm được gì
+
+| Quy trình | Workflow n8n | Kết quả |
+| --- | --- | --- |
+| Báo cáo marketing 8h sáng | `daily-report` | Doanh thu, chi phí, ROAS, CPA, so với kỳ trước, gửi Telegram |
+| Cảnh báo quảng cáo (9h, 14h) | `ads-alert` | Chỉ báo khi ROAS một chiến dịch giảm hơn 35% so với 7 ngày trước |
+| Gợi ý KOC thứ Hai hằng tuần | `koc-weekly` | Danh sách KOC trong ngân sách, chấm theo ROI và tương tác |
+| Viết nháp content | `content-draft` (webhook) | AI viết nháp, người duyệt mới chuyển trạng thái |
+| Chatbot chăm sóc khách | `chatbot` (webhook) | Tra đơn, trả lời chính sách, ngoài phạm vi thì chuyển người |
+
+Kèm dashboard tập trung: KPI, xu hướng 30 ngày, ROAS theo kênh, phân nhóm khách RFM, xếp hạng KOC.
+
+## Kiến trúc
+
+```mermaid
+flowchart LR
+  N[n8n: lịch và webhook] -->|X-API-Key| A[FastAPI]
+  A --> M[metrics.py: tính số] --> D[(SQLite)]
+  A --> AI[ai.py] --> G[llm.py gateway]
+  G --> C[Claude] 
+  G -.dự phòng.-> L[Model local / API kiểu OpenAI]
+  N --> T[Telegram]
+  A --> W[Dashboard]
+```
+
+**Quyết định thiết kế**
+- Mọi con số do code tính. AI chỉ diễn giải và viết, không tự tính.
+- Không có model nào thì quy trình vẫn chạy bằng mẫu có sẵn, kết quả ghi `source: template`.
+- Chatbot tra đơn bằng luật và yêu cầu 4 số cuối điện thoại. Không chắc thì chuyển cho người.
+- Content luôn ở trạng thái nháp cho đến khi có người duyệt.
+- Cổng chỉ mở trên `127.0.0.1`.
+
+## Chạy
+
+```bash
+cp .env.example .env        # đặt API_KEY ngẫu nhiên
+docker compose up -d --build
+docker compose exec n8n n8n import:workflow --separate --input=/workflows
+```
+
+- Dashboard: http://127.0.0.1:8010
+- n8n: http://127.0.0.1:5678 (tạo tài khoản lần đầu, bật workflow cần dùng)
+- Telegram: tạo bot qua @BotFather, thêm credential Telegram trong n8n, chọn nó ở các node "Gửi Telegram", đặt `TELEGRAM_CHAT_ID` trong `.env`.
+
+AI (tùy chọn): `ant auth login` hoặc đặt `ANTHROPIC_API_KEY` (ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart), hoặc đặt `LOCAL_BASE_URL` và `LOCAL_MODEL`. Trong Docker, dùng `ANTHROPIC_API_KEY`.
+
+Thử webhook (sau khi bật workflow):
+
+```bash
+curl -X POST http://127.0.0.1:5678/webhook/chat -H "Content-Type: application/json" -d '{"message":"giao hàng bao lâu?"}'
+```
+
+## Kiểm thử
+
+```bash
+python -m venv .venv && .venv/Scripts/pip install -r requirements.txt   # Linux/macOS: .venv/bin/pip
+.venv/Scripts/python -m pytest -q
+```
+
+## Giới hạn hiện tại
+
+- Chưa nối API thật của Facebook, TikTok, Shopee; dữ liệu nằm trong `growthops/seed.py`.
+- Dashboard chưa có đăng nhập; webhook n8n chưa có xác thực. Phải thêm trước khi mở ra ngoài máy.
+- Chưa đo chất lượng câu trả lời AI trên dữ liệu thật.
+
+Tài liệu: [Hướng dẫn nhân sự](docs/TRAINING.md) · [Bàn giao và bảo trì](docs/HANDOVER.md)
