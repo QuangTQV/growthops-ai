@@ -6,6 +6,7 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 API = "http://app:8000"
+CALLER = "={{ $json.headers['x-api-key'] || '' }}"
 
 
 def node(name, kind, version, x, params, **extra):
@@ -13,11 +14,15 @@ def node(name, kind, version, x, params, **extra):
             "typeVersion": version, "position": [x, 300], "parameters": params, **extra}
 
 
-def http(name, path, x, body=None):
+def http(name, path, x, body=None, caller_key=False):
     params = {"url": f"={API}{path}", "sendHeaders": True,
-              "headerParameters": {"parameters": [{"name": "X-API-Key", "value": "={{ $env.API_KEY }}"}]}, "options": {}}
+              "headerParameters": {"parameters": [{"name": "X-API-Key", "value": CALLER if caller_key else "={{ $env.API_KEY }}"}]}, "options": {}}
     if body:
         params.update({"method": "POST", "sendBody": True, "specifyBody": "json", "jsonBody": body})
+    if caller_key:
+        # Webhook: chuyển tiếp khóa của người gọi để API tự xác thực; trả nguyên mã lỗi về cho họ.
+        params["options"] = {"response": {"response": {"fullResponse": True, "neverError": True}}}
+        return node(name, "httpRequest", 4.1, x, params)
     return node(name, "httpRequest", 4.1, x, params, retryOnFail=True, maxTries=3, waitBetweenTries=5000)
 
 
@@ -36,7 +41,8 @@ def webhook(path):
 
 
 def respond(x):
-    return node("Trả kết quả", "respondToWebhook", 1, x, {"respondWith": "json", "responseBody": "={{ JSON.stringify($json) }}", "options": {}})
+    return node("Trả kết quả", "respondToWebhook", 1, x, {"respondWith": "json", "responseBody": "={{ JSON.stringify($json.body) }}",
+                                              "options": {"responseCode": "={{ $json.statusCode }}"}})
 
 
 def workflow(file, title, nodes):
@@ -52,5 +58,5 @@ has_alert = node("Có cảnh báo?", "if", 1, 500, {"conditions": {"number": [{"
 workflow("daily-report", "Báo cáo marketing mỗi sáng", [schedule("0 8 * * *"), http("Lấy báo cáo", "/api/report?days=1", 250), telegram(500)])
 workflow("ads-alert", "Cảnh báo quảng cáo bất thường", [schedule("0 9,14 * * *"), http("Kiểm tra ROAS", "/api/alerts", 250), has_alert, telegram(750)])
 workflow("koc-weekly", "Gợi ý KOC hằng tuần", [schedule("0 9 * * 1"), http("Chọn KOC", "/api/kocs?budget=20000000", 250), telegram(500)])
-workflow("content-draft", "Tạo nháp content", [webhook("content"), http("Viết nháp", "/api/content", 250, "={{ JSON.stringify($json.body) }}"), respond(500)])
-workflow("chatbot", "Chatbot chăm sóc khách", [webhook("chat"), http("Hỏi trợ lý", "/api/chat", 250, "={{ JSON.stringify($json.body) }}"), respond(500)])
+workflow("content-draft", "Tạo nháp content", [webhook("content"), http("Viết nháp", "/api/content", 250, "={{ JSON.stringify($json.body) }}", True), respond(500)])
+workflow("chatbot", "Chatbot chăm sóc khách", [webhook("chat"), http("Hỏi trợ lý", "/api/chat", 250, "={{ JSON.stringify($json.body) }}", True), respond(500)])

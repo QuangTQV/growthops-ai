@@ -1,11 +1,12 @@
 import secrets
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, Header, HTTPException
-from fastapi.responses import HTMLResponse
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from pydantic import BaseModel, Field
 
-from . import ai, config, dashboard, metrics, seed
+from . import ai, config, dashboard, importer, metrics, seed
 from .db import rows
 
 config.load_env()
@@ -30,6 +31,17 @@ def require_key(x_api_key: str = Header(default="")) -> None:
 
 
 auth = [Depends(require_key)]
+basic = HTTPBasic()
+
+
+def require_login(credentials: HTTPBasicCredentials = Depends(basic)) -> str:
+    """Đăng nhập dashboard: tên bất kỳ (ghi vào lịch sử duyệt), mật khẩu là DASHBOARD_PASSWORD."""
+    expected = config.get("DASHBOARD_PASSWORD")
+    if len(expected) < 8:
+        raise HTTPException(503, "Chưa đặt DASHBOARD_PASSWORD (ít nhất 8 ký tự) trong .env")
+    if not secrets.compare_digest(credentials.password.encode(), expected.encode()) or not credentials.username.strip():
+        raise HTTPException(401, "Sai mật khẩu", headers={"WWW-Authenticate": "Basic"})
+    return credentials.username.strip()[:80]
 
 
 class ContentIn(BaseModel):
@@ -48,8 +60,30 @@ class ChatIn(BaseModel):
 
 
 @app.get("/", response_class=HTMLResponse)
-def home() -> str:
+def home(user: str = Depends(require_login)) -> str:
     return dashboard.render()
+
+
+@app.post("/review/{content_id}/{decision}")
+def review_form(content_id: int, decision: str, request: Request, user: str = Depends(require_login)):
+    # Trình duyệt tự gửi Basic auth, nên phải chặn form gửi từ trang khác (CSRF).
+    if request.headers.get("sec-fetch-site", "same-origin") != "same-origin":
+        raise HTTPException(403, "Yêu cầu từ trang khác bị từ chối")
+    if decision not in ("approve", "reject"):
+        raise HTTPException(404)
+    ai.review_content(content_id, decision == "approve", user)
+    return RedirectResponse("/", status_code=303)
+
+
+@app.post("/api/import/ads", dependencies=auth)
+async def import_ads(request: Request) -> dict:
+    raw = await request.body()
+    if len(raw) > 5_000_000:
+        raise HTTPException(413, "File quá 5 MB")
+    try:
+        return {"imported": importer.import_ads(raw.decode("utf-8-sig"))}
+    except (UnicodeDecodeError, ValueError) as error:
+        raise HTTPException(400, str(error))
 
 
 @app.get("/health")

@@ -35,19 +35,23 @@
           "parameters": [
             {
               "name": "X-API-Key",
-              "value": "={{ $env.API_KEY }}"
+              "value": "={{ $json.headers['x-api-key'] || '' }}"
             }
           ]
         },
-        "options": {},
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        },
         "method": "POST",
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify($json.body) }}"
-      },
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 5000
+      }
     },
     {
       "id": "f59f81f1-8425-5f45-9c90-096f83390a63",
@@ -60,8 +64,10 @@
       ],
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ JSON.stringify($json) }}",
-        "options": {}
+        "responseBody": "={{ JSON.stringify($json.body) }}",
+        "options": {
+          "responseCode": "={{ $json.statusCode }}"
+        }
       }
     }
   ],

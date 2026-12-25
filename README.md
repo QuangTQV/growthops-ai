@@ -41,12 +41,12 @@ flowchart LR
 ## Chạy
 
 ```bash
-cp .env.example .env        # đặt API_KEY ngẫu nhiên
+cp .env.example .env        # đặt API_KEY ngẫu nhiên và DASHBOARD_PASSWORD
 docker compose up -d --build
 docker compose exec n8n n8n import:workflow --separate --input=/workflows
 ```
 
-- Dashboard: http://127.0.0.1:8010
+- Dashboard: http://127.0.0.1:8010 (tên đăng nhập là tên của bạn, mật khẩu là `DASHBOARD_PASSWORD`). Duyệt content ngay tại đây.
 - n8n: http://127.0.0.1:5678 (tạo tài khoản lần đầu, bật workflow cần dùng)
 - Telegram: tạo bot qua @BotFather, thêm credential Telegram trong n8n, chọn nó ở các node "Gửi Telegram", đặt `TELEGRAM_CHAT_ID` trong `.env`.
 
@@ -55,8 +55,18 @@ AI (tùy chọn): `ant auth login` hoặc đặt `ANTHROPIC_API_KEY` (ant CLI: h
 Thử webhook (sau khi bật workflow):
 
 ```bash
-curl -X POST http://127.0.0.1:5678/webhook/chat -H "Content-Type: application/json" -d '{"message":"giao hàng bao lâu?"}'
+curl -X POST http://127.0.0.1:5678/webhook/chat -H "Content-Type: application/json" -H "X-API-Key: $API_KEY" -d '{"message":"giao hàng bao lâu?"}'
 ```
+
+## Dùng số liệu thật
+
+Đổi tên cột của file xuất từ nền tảng quảng cáo thành `day,channel,campaign,spend,impressions,clicks,orders,revenue` (ngày dạng `2026-12-24`, số nguyên không dấu phân cách), rồi:
+
+```bash
+curl -X POST http://127.0.0.1:8010/api/import/ads -H "X-API-Key: $API_KEY" --data-binary @ads.csv
+```
+
+File được kiểm tra toàn bộ trước khi ghi. Dòng trùng ngày và chiến dịch được cập nhật. Để xóa số mô phỏng trước: `docker compose exec app python -m growthops.importer --clear`. Đơn hàng, khách và KOC vẫn là dữ liệu mô phỏng.
 
 ## Kiểm thử
 
@@ -67,8 +77,8 @@ python -m venv .venv && .venv/Scripts/pip install -r requirements.txt   # Linux/
 
 ## Giới hạn hiện tại
 
-- Chưa nối API thật của Facebook, TikTok, Shopee; dữ liệu nằm trong `growthops/seed.py`.
-- Dashboard chưa có đăng nhập; webhook n8n chưa có xác thực. Phải thêm trước khi mở ra ngoài máy.
+- Chưa nối trực tiếp API Facebook, TikTok, Shopee; số liệu quảng cáo nhập bằng CSV.
+- Đăng nhập dùng một mật khẩu chung và HTTP Basic; cần HTTPS và tài khoản riêng từng người trước khi mở ra Internet.
 - Chưa đo chất lượng câu trả lời AI trên dữ liệu thật.
 
 Tài liệu: [Hướng dẫn nhân sự](docs/TRAINING.md) · [Bàn giao và bảo trì](docs/HANDOVER.md)

@@ -12,6 +12,6 @@
 
 ## Việc cần làm khi đưa vào doanh nghiệp thật
 1. Thay `seed.py` bằng connector lấy dữ liệu từ nền tảng quảng cáo và sàn, ghi vào đúng các bảng trong `db.py`.
-2. Thêm đăng nhập cho dashboard và xác thực cho webhook.
+2. Đặt sau HTTPS; thay mật khẩu chung bằng tài khoản từng người.
 3. Rà soát quy định bảo vệ dữ liệu cá nhân trước khi nạp dữ liệu khách.
 4. Chạy song song với cách làm cũ 2 tuần để đối chiếu số liệu.
